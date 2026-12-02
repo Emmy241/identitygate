@@ -1,0 +1,11 @@
+.env
+.secrets.env
+deploy/certs/
+deploy/logs/
+*.db
+*.jsonl
+!tests/wazuh/*.jsonl
+__pycache__/
+*.egg-info/
+.venv/
+.pytest_cache/

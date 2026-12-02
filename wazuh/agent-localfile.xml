@@ -1,0 +1,9 @@
+<!-- Add inside <ossec_config> of the Wazuh agent on pw-secops (/var/ossec/etc/ossec.conf) -->
+<localfile>
+  <log_format>syslog</log_format>
+  <location>/opt/identitygate/deploy/logs/keycloak/keycloak.log</location>
+</localfile>
+<localfile>
+  <log_format>json</log_format>
+  <location>/var/log/identitygate/audit.jsonl</location>
+</localfile>

@@ -1,0 +1,39 @@
+# Teleport Community Edition on pw-secops: privileged SSH with per-session MFA and session recording.
+# Install: see docs/teleport.md. Single node runs auth + proxy + ssh services.
+version: v3
+teleport:
+  nodename: pw-secops
+  data_dir: /var/lib/teleport
+  log:
+    output: stderr
+    severity: INFO
+    format:
+      output: json
+
+auth_service:
+  enabled: true
+  cluster_name: lab
+  listen_addr: 0.0.0.0:3025
+  proxy_listener_mode: multiplex
+  session_recording: node             # every SSH session is recorded and replayable
+  authentication:
+    type: local                       # Community Edition: local users (OIDC SSO to Keycloak needs Enterprise)
+    second_factors: ["webauthn", "otp"]
+    webauthn:
+      rp_id: teleport.lab.internal
+    require_session_mfa: true         # fresh MFA tap/code for every session, not just at login
+    locking_mode: strict
+
+proxy_service:
+  enabled: true
+  web_listen_addr: 0.0.0.0:3080
+  public_addr: teleport.lab.internal:3080
+  https_keypairs:
+    - cert_file: /etc/teleport/lab.crt
+      key_file: /etc/teleport/lab.key
+
+ssh_service:
+  enabled: true
+  labels:
+    env: lab
+    tier: secops

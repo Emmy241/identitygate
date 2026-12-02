@@ -1,0 +1,70 @@
+<!--
+  IdentityGate - Keycloak event decoder for Wazuh.
+  Source: Keycloak log file with the jboss-logging event listener at INFO/WARN, e.g.
+  2026-12-02 22:33:57,273 WARN  [org.keycloak.events] (executor-thread-2) type="LOGIN_ERROR", realmName="lab", ...
+  Fields appear in varying order, so each one is extracted by its own sibling decoder.
+  IdentityGate's JIT audit log is JSON and is handled by Wazuh's built-in JSON decoder.
+-->
+<decoder name="keycloak">
+  <prematch>[org.keycloak.events] </prematch>
+</decoder>
+
+<decoder name="keycloak-field">
+  <parent>keycloak</parent>
+  <regex>\) type="(\w+)"</regex>
+  <order>kc.type</order>
+</decoder>
+
+<decoder name="keycloak-field">
+  <parent>keycloak</parent>
+  <regex>\) operationType="(\w+)"</regex>
+  <order>kc.operationType</order>
+</decoder>
+
+<decoder name="keycloak-field">
+  <parent>keycloak</parent>
+  <regex>realmName="(\S+)"</regex>
+  <order>kc.realm</order>
+</decoder>
+
+<decoder name="keycloak-field">
+  <parent>keycloak</parent>
+  <regex>clientId="(\S+)"</regex>
+  <order>kc.clientId</order>
+</decoder>
+
+<decoder name="keycloak-field">
+  <parent>keycloak</parent>
+  <regex>userId="(\S+)"</regex>
+  <order>kc.userId</order>
+</decoder>
+
+<decoder name="keycloak-field">
+  <parent>keycloak</parent>
+  <regex>ipAddress="(\S+)"</regex>
+  <order>srcip</order>
+</decoder>
+
+<decoder name="keycloak-field">
+  <parent>keycloak</parent>
+  <regex>error="(\S+)"</regex>
+  <order>kc.error</order>
+</decoder>
+
+<decoder name="keycloak-field">
+  <parent>keycloak</parent>
+  <regex>username="(\S+)"</regex>
+  <order>dstuser</order>
+</decoder>
+
+<decoder name="keycloak-field">
+  <parent>keycloak</parent>
+  <regex>resourceType="(\w+)"</regex>
+  <order>kc.resourceType</order>
+</decoder>
+
+<decoder name="keycloak-field">
+  <parent>keycloak</parent>
+  <regex>resourcePath="(\S+)"</regex>
+  <order>kc.resourcePath</order>
+</decoder>

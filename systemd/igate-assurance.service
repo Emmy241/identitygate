@@ -1,0 +1,11 @@
+[Unit]
+Description=IdentityGate: privileged-group drift and MFA coverage checks
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=igate
+EnvironmentFile=/etc/identitygate/igate.env
+# Non-zero exit = findings; they are already in the audit log for Wazuh, so don't fail the unit.
+ExecStart=-/opt/identitygate/.venv/bin/igate --config /etc/identitygate/igate.yaml drift
+ExecStart=-/opt/identitygate/.venv/bin/igate --config /etc/identitygate/igate.yaml mfa-audit

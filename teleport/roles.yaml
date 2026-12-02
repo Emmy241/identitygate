@@ -1,0 +1,52 @@
+# tctl create -f teleport/roles.yaml
+# Standing access is unprivileged. Root is requested just-in-time and expires.
+kind: role
+version: v7
+metadata:
+  name: lab-ops
+  description: Day-to-day operator access (non-root), may request lab-root
+spec:
+  options:
+    max_session_ttl: 8h
+    require_session_mfa: true
+    disconnect_expired_cert: true
+    client_idle_timeout: 15m
+  allow:
+    logins: [ops]
+    node_labels:
+      env: lab
+    request:
+      roles: [lab-root]
+      max_duration: 1h
+      reason:
+        mode: required                # a ticket/purpose is mandatory
+  deny:
+    logins: [root]
+---
+kind: role
+version: v7
+metadata:
+  name: lab-root
+  description: Root on lab nodes - granted only through an approved, time-limited access request
+spec:
+  options:
+    max_session_ttl: 1h
+    require_session_mfa: true
+    disconnect_expired_cert: true
+  allow:
+    logins: [root, ubuntu]
+    node_labels:
+      env: lab
+---
+kind: role
+version: v7
+metadata:
+  name: lab-approver
+  description: Reviews lab-root requests (peer review needs Enterprise; in Community, approve with tctl)
+spec:
+  allow:
+    review_requests:
+      roles: [lab-root]
+    rules:
+      - resources: [access_request]
+        verbs: [list, read, update]

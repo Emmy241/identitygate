@@ -1,0 +1,9 @@
+[Unit]
+Description=IdentityGate: remove expired JIT grants
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=igate
+EnvironmentFile=/etc/identitygate/igate.env
+ExecStart=/opt/identitygate/.venv/bin/igate --config /etc/identitygate/igate.yaml reap

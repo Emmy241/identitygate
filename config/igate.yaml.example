@@ -1,0 +1,12 @@
+# /etc/identitygate/igate.yaml  (owner root:igate, mode 640)
+keycloak:
+  url: https://id.lab.internal
+  realm: lab
+  ca_bundle: /etc/identitygate/lab-ca.crt
+  # service_client_secret: set JIT_CLIENT_SECRET in /etc/identitygate/igate.env instead of here
+db: /var/lib/identitygate/jit.db
+audit_log: /var/log/identitygate/audit.jsonl   # tailed by the Wazuh agent (JSON)
+# Accounts allowed standing membership in privileged groups. Keep this to sealed break-glass accounts:
+# their use is itself an alert-worthy event.
+break_glass:
+  - breakglass-admin

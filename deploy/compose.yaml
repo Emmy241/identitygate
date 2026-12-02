@@ -1,0 +1,110 @@
+# IdentityGate stack on pw-secops: Keycloak (+PostgreSQL), oauth2-proxy and an nginx TLS front door.
+#   cp .env.example .env   # set passwords
+#   ./gen-certs.sh         # lab CA + certificates for id.lab.internal / portal.lab.internal
+#   docker compose up -d
+#   KC_URL=https://id.lab.internal KC_CA_BUNDLE=certs/lab-ca.crt KC_ADMIN_PASSWORD=... \
+#     ../keycloak/bootstrap.py --secrets-file .secrets.env
+#   docker compose up -d oauth2-proxy   # picks up the generated client secret
+name: identitygate
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: keycloak
+      POSTGRES_USER: keycloak
+      POSTGRES_PASSWORD: ${KC_DB_PASSWORD:?set in .env}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    networks: [backend]
+    mem_limit: 256m
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    restart: unless-stopped
+    command: >
+      start --optimized=false
+      --spi-events-listener-jboss-logging-success-level=info
+      --spi-events-listener-jboss-logging-error-level=warn
+    environment:
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: ${KC_DB_PASSWORD}
+      KC_HOSTNAME: https://id.lab.internal
+      KC_HTTP_ENABLED: "true"            # TLS terminates at nginx on the same host-internal network
+      KC_PROXY_HEADERS: xforwarded
+      KC_HEALTH_ENABLED: "true"
+      KC_LOG: console,file
+      KC_LOG_FILE: /opt/keycloak/data/log/keycloak.log
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KC_ADMIN_USER:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KC_ADMIN_PASSWORD:?set in .env}
+    volumes:
+      - ./logs/keycloak:/opt/keycloak/data/log   # Wazuh agent on the host tails this file
+    depends_on: [postgres]
+    networks: [backend]
+    mem_limit: 768m
+
+  oauth2-proxy:
+    image: quay.io/oauth2-proxy/oauth2-proxy:v7.7.1
+    restart: unless-stopped
+    env_file:
+      - path: .secrets.env      # written by keycloak/bootstrap.py
+        required: false
+    environment:
+      OAUTH2_PROXY_PROVIDER: keycloak-oidc
+      OAUTH2_PROXY_OIDC_ISSUER_URL: https://id.lab.internal/realms/lab
+      OAUTH2_PROXY_CLIENT_ID: ops-portal
+      OAUTH2_PROXY_REDIRECT_URL: https://portal.lab.internal/oauth2/callback
+      OAUTH2_PROXY_CODE_CHALLENGE_METHOD: S256
+      OAUTH2_PROXY_SCOPE: openid email profile
+      OAUTH2_PROXY_SKIP_PROVIDER_BUTTON: "true"
+      OAUTH2_PROXY_SESSION_STORE_TYPE: redis      # server-side sessions: small cookie, revocable
+      OAUTH2_PROXY_REDIS_CONNECTION_URL: redis://redis:6379
+      OAUTH2_PROXY_EMAIL_DOMAINS: "*"
+      OAUTH2_PROXY_ALLOWED_GROUPS: soc-analysts,soc-admins,it-ops,it-ops-admins,auditors
+      OAUTH2_PROXY_COOKIE_SECURE: "true"
+      OAUTH2_PROXY_COOKIE_SAMESITE: lax
+      OAUTH2_PROXY_COOKIE_EXPIRE: 8h
+      OAUTH2_PROXY_COOKIE_REFRESH: 5m          # re-check group membership every 5 minutes (JIT expiry)
+      OAUTH2_PROXY_REVERSE_PROXY: "true"
+      OAUTH2_PROXY_SET_XAUTHREQUEST: "true"
+      OAUTH2_PROXY_HTTP_ADDRESS: 0.0.0.0:4180
+      OAUTH2_PROXY_UPSTREAMS: static://202
+      OAUTH2_PROXY_PROVIDER_CA_FILES: /certs/lab-ca.crt
+    volumes: [./certs:/certs:ro]
+    depends_on: [redis]
+    networks: [backend]
+    extra_hosts: ["id.lab.internal:host-gateway"]
+    mem_limit: 128m
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    networks: [backend]
+    mem_limit: 64m
+
+  portal:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    volumes: [./portal:/usr/share/nginx/html:ro]
+    networks: [backend]
+    mem_limit: 64m
+
+  nginx:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    ports: ["443:443"]
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./certs:/etc/nginx/certs:ro
+    depends_on: [keycloak, oauth2-proxy, portal]
+    networks: [backend]
+    mem_limit: 64m
+
+networks:
+  backend: {}
+
+volumes:
+  pgdata: {}
